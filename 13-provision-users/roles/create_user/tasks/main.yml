@@ -1,0 +1,45 @@
+---
+- name: Убедиться, что группа Docker существует
+  ansible.builtin.group:
+    name: docker
+    state: present
+
+- name: Создание пользователей
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    password: "{{ item.password | password_hash('sha512') }}"
+    groups: docker
+    append: true
+    update_password: on_create
+  no_log: true
+  loop: "{{ create_user_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Создание временной папки
+  ansible.builtin.file:
+    path: /tmp/ssh
+    state: directory
+    mode: '0700'
+  run_once: true
+  become: false
+  delegate_to: localhost
+
+- name: Генерация ключей
+  community.crypto.openssh_keypair:
+    path: "/tmp/ssh/{{ item.name }}"
+    type: ed25519
+  delegate_to: localhost
+  become: false
+  loop: "{{ create_user_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Добавление публичного ключа в authorized_keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    state: present
+    key: "{{ lookup('file', '/tmp/ssh/' ~ item.name ~ '.pub') }}"
+  loop: "{{ create_user_users }}"
+  loop_control:
+    label: "{{ item.name }}"
