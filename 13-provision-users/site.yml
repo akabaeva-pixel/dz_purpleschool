@@ -1,0 +1,6 @@
+---
+- name: Создать пользователей
+  hosts: all
+  become: true
+  roles:
+    - create_user
